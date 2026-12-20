@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Календарь смен и зарплата</title>
+  <!-- Подключение Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg-app: #f4f6fa;
+      --bg-card: #ffffff;
+      --bg-secondary: #eef1f7;
+      --bg-hover: #e5e9f2;
+      --text-primary: #141824;
+      --text-secondary: #5c667d;
+      --text-muted: #8d97ad;
+      --border: #dfe4ee;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.12);
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.12);
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #0f131c;
+      --bg-card: #181e2c;
+      --bg-secondary: #222a3d;
+      --bg-hover: #2b354d;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border: #2a3449;
+      --accent: #60a5fa;
+      --accent-hover: #3b82f6;
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.15);
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.15);
+      --shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.45;
+      min-height: 100vh;
+      padding-bottom: 84px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .app-container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px 14px;
+    }
+
+    /* Header */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      background: var(--bg-card);
+      padding: 10px 14px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .app-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.01em;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-hover);
+    }
+
+    /* Month Navigator */
+    .month-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      padding: 10px 14px;
+      border-radius: var(--radius-lg);
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+
+    .month-nav button {
+      background: var(--bg-secondary);
+      border: none;
+      color: var(--text-primary);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+
+    .month-nav button:hover {
+      background: var(--bg-hover);
+    }
+
+    .month-label {
+      text-align: center;
+    }
+
+    .month-label h2 {
+      font-size: 17px;
+      font-weight: 700;
+      text-transform: capitalize;
+    }
+
+    .month-label span {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Quick Templates Bar */
+    .templates-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+      scrollbar-width: none;
+    }
+
+    .templates-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tpl-chip {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tpl-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .tpl-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .quick-mode-hint {
+      font-size: 12px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      margin-bottom: 10px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .quick-mode-hint.visible {
+      display: flex;
+    }
+
+    /* Calendar Grid */
+    .calendar-card {
+      background: var(--bg-card);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .weekdays div:nth-child(6),
+    .weekdays div:nth-child(7) {
+      color: var(--danger);
+    }
+
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+
+    .day-cell {
+      aspect-ratio: 1 / 1.12;
+      min-height: 54px;
+      background: var(--bg-secondary);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .day-cell:hover {
+      border-color: var(--accent);
+    }
+
+    .day-cell:active {
+      transform: scale(0.96);
+    }
+
+    .day-cell.empty {
+      background: transparent;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .day-cell.today {
+      border-color: var(--accent);
+    }
+
+    .day-num {
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .day-cell.weekend .day-num {
+      color: var(--danger);
+    }
+
+    .shift-badge {
+      border-radius: 5px;
+      padding: 2px 4px;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.15;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .shift-hours-mini {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-align: right;
+    }
+
+    /* Summary Cards */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-card.highlight {
+      grid-column: span 2;
+      background: linear-gradient(135deg, var(--accent) 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border: none;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .stat-card.highlight .stat-label {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .stat-card.highlight .stat-value {
+      font-size: 26px;
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .stat-card.highlight .stat-sub {
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    /* Section Cards & Forms */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .form-group.full {
+      grid-column: span 2;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="time"],
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    input:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .switch-row:last-child {
+      border-bottom: none;
+    }
+
+    .switch-info {
+      flex: 1;
+    }
+
+    .switch-info strong {
+      display: block;
+      font-size: 13px;
+    }
+
+    .switch-info small {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--border);
+      transition: 0.2s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    /* Breakdown Table */
+    .breakdown-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .breakdown-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .breakdown-row.total {
+      font-weight: 800;
+      font-size: 15px;
+      color: var(--success);
+      padding-top: 6px;
+      border-top: 2px solid var(--border);
+      border-bottom: none;
+    }
+
+    .breakdown-row.deduction {
+      color: var(--danger);
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+      z-index: 100;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
+    }
+
+    .nav-item {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      padding: 4px 12px;
+      border-radius: var(--radius-sm);
+    }
+
+    .nav-item.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .nav-item svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Views */
+    .view-section {
+      display: none;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 15, 28, 0.6);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 200;
+      padding: 12px;
+    }
+
+    @media (min-width: 600px) {
+      .modal-backdrop {
+        align-items: center;
+      }
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background: var(--bg-card);
+      width: 100%;
+      max-width: 460px;
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-header h3 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .color-picker-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.1s;
+    }
+
+    .color-swatch.selected {
+      border-color: var(--text-primary);
+      transform: scale(1.15);
+    }
+
+    .tpl-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px;
+      background: var(--bg-secondary);
+      border-radius: var(--radius-sm);
+      margin-bottom: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: var(--text-primary);
+      color: var(--bg-card);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 300;
+      box-shadow: var(--shadow);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="app-container">
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="app-title">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);">
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+      <span data-i18n="appTitle">Календарь смен и зарплата</span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="langToggle" title="Language">RU</button>
+      <button class="icon-btn" id="themeToggle" title="Theme">🌙</button>
+    </div>
+  </header>
+
+  <!-- Month Switcher -->
+  <div class="month-nav">
+    <button id="prevMonth" aria-label="Previous month">‹</button>
+    <div class="month-label">
+      <h2 id="currentMonthTitle">Декабрь 2026</h2>
+      <span id="monthNormSubtitle">Норма: 176 ч</span>
+    </div>
+    <button id="nextMonth" aria-label="Next month">›</button>
+  </div>
+
+  <!-- VIEW 1: CALENDAR -->
+  <main id="view-calendar" class="view-section active">
+    <!-- Quick Template Selector -->
+    <div class="templates-strip" id="quickTemplatesBar"></div>
+    <div class="quick-mode-hint" id="quickModeHint">
+      <span id="quickModeText">Режим быстрой простановки</span>
+      <button class="icon-btn" id="exitQuickMode" style="padding: 2px 8px; font-size: 11px;">✕</button>
+    </div>
+
+    <!-- Calendar Grid -->
+    <div class="calendar-card">
+      <div class="weekdays" id="weekdaysRow"></div>
+      <div class="days-grid" id="daysGrid"></div>
+    </div>
+
+    <!-- Brief Month Totals -->
+    <div class="summary-grid">
+      <div class="stat-card highlight">
+        <div class="stat-label" data-i18n="netPay">К выплате (на руки)</div>
+        <div class="stat-value" id="calNetPay">0 ₽</div>
+        <div class="stat-sub" id="calGrossSub">Начислено: 0 ₽ • НДФЛ: 0 ₽</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label" data-i18n="workedHours">Отработано часов</div>
+        <div class="stat-value" id="calWorkedHours">0 ч</div>
+        <div class="stat-sub" id="calOvertimeSub">Переработка: 0 ч</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label" data-i18n="nightHours">Ночные часы</div>
+        <div class="stat-value" id="calNightHours">0 ч</div>
+        <div class="stat-sub" id="calShiftsCount">Смен: 0</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- VIEW 2: SALARY & CALCULATIONS -->
+  <section id="view-salary" class="view-section">
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="ratesAndNorm">Ставка и норма времени</span>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="hourlyRate" data-i18n="hourlyRate">Часовая ставка (₽/ч)</label>
+          <input type="number" id="hourlyRate" min="0" step="10" />
+        </div>
+        <div class="form-group">
+          <label for="nightBonusPct" data-i18n="nightBonusPct">Ночная надбавка (%)</label>
+          <input type="number" id="nightBonusPct" min="0" max="200" step="1" />
+        </div>
+        <div class="form-group">
+          <label for="manualNorm" data-i18n="monthNormHours">Норма часов в месяце</label>
+          <input type="number" id="manualNorm" min="1" max="400" step="0.5" />
+        </div>
+        <div class="form-group" style="justify-content: flex-end;">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; padding-bottom: 8px;">
+            <input type="checkbox" id="autoNormCheck" style="width:18px; height:18px;" />
+            <span data-i18n="autoNormLabel">Авто-норма РФ</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="bonusesAndTax">Премии и НДФЛ</span>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="perfBonusBase" data-i18n="perfBonusBase">Премия за выработку (база, ₽)</label>
+          <input type="number" id="perfBonusBase" min="0" step="100" />
+        </div>
+        <div class="form-group">
+          <label for="fixedBonus" data-i18n="fixedBonus">Фиксированная премия (₽)</label>
+          <input type="number" id="fixedBonus" min="0" step="100" />
+        </div>
+        <div class="form-group">
+          <label for="pctBonus" data-i18n="pctBonus">Процентная премия (%)</label>
+          <input type="number" id="pctBonus" min="0" max="300" step="1" />
+        </div>
+        <div class="form-group">
+          <label for="ndflPct" data-i18n="ndflPct">НДФЛ (%)</label>
+          <input type="number" id="ndflPct" min="0" max="50" step="1" />
+        </div>
+      </div>
+      <div class="switch-row">
+        <div class="switch-info">
+          <strong data-i18n="capPerfBonus">Ограничить премию за выработку 100%</strong>
+          <small data-i18n="capPerfBonusDesc">Не увеличивать премию при переработке сверх месячной нормы</small>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="capPerfBonusCheck" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="payslipTitle">Расчётный лист за месяц</span>
+      </div>
+      <div class="breakdown-list" id="payslipBreakdown"></div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: SETTINGS & TEMPLATES -->
+  <section id="view-settings" class="view-section">
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="timeRulesTitle">Спецрежимы учёта времени</span>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="businessDayStart" data-i18n="businessDayStart">Начало рабочих суток (бизнес-день)</label>
+          <input type="time" id="businessDayStart" />
+          <small style="font-size:11px; color:var(--text-secondary);" data-i18n="businessDayHint">
+            Смены, начатые до этого времени, относятся к предыдущему календарному дню.
+          </small>
+        </div>
+        <div class="form-group">
+          <label for="nightStart" data-i18n="nightStart">Начало ночного интервала</label>
+          <input type="time" id="nightStart" />
+        </div>
+        <div class="form-group">
+          <label for="nightEnd" data-i18n="nightEnd">Окончание ночного интервала</label>
+          <input type="time" id="nightEnd" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="templatesEditorTitle">Шаблоны смен</span>
+        <button class="btn btn-primary" id="addTemplateBtn" style="padding: 6px 12px; font-size: 12px;" data-i18n="addTemplateBtn">+ Шаблон</button>
+      </div>
+      <div id="templatesManagerList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span data-i18n="backupTitle">Резервное копирование (JSON)</span>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-secondary" id="exportJsonBtn" style="flex:1;" data-i18n="exportJson">Экспорт JSON</button>
+        <button class="btn btn-secondary" id="importJsonBtn" style="flex:1;" data-i18n="importJson">Импорт JSON</button>
+        <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" />
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Bottom Navigation -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="calendar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+      <line x1="16" y1="2" x2="16" y2="6"></line>
+      <line x1="8" y1="2" x2="8" y2="6"></line>
+      <line x1="3" y1="10" x2="21" y2="10"></line>
+    </svg>
+    <span data-i18n="navCalendar">График</span>
+  </button>
+  <button class="nav-item" data-tab="salary">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <line x1="12" y1="1" x2="12" y2="23"></line>
+      <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+    </svg>
+    <span data-i18n="navSalary">Зарплата</span>
+  </button>
+  <button class="nav-item" data-tab="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+    <span data-i18n="navSettings">Настройки</span>
+  </button>
+</nav>
+
+<!-- Shift Editor Modal -->
+<div class="modal-backdrop" id="shiftModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3 id="shiftModalDateTitle">Смена</h3>
+      <button class="icon-btn" id="closeShiftModal">✕</button>
+    </div>
+
+    <div class="form-group">
+      <label data-i18n="applyTemplate">Быстро заполнить из шаблона</label>
+      <div class="templates-strip" id="modalTemplatesList" style="margin-bottom:0;"></div>
+    </div>
+
+    <div class="form-group">
+      <label for="shiftTitleInput" data-i18n="shiftName">Название смены</label>
+      <input type="text" id="shiftTitleInput" placeholder="День / Ночь / Смена" />
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="shiftStartInput" data-i18n="startTime">Начало</label>
+        <input type="time" id="shiftStartInput" />
+      </div>
+      <div class="form-group">
+        <label for="shiftEndInput" data-i18n="endTime">Окончание</label>
+        <input type="time" id="shiftEndInput" />
+      </div>
+      <div class="form-group full">
+        <label for="shiftBreakInput" data-i18n="breakMinutes">Неоплачиваемый перерыв (мин)</label>
+        <input type="number" id="shiftBreakInput" min="0" max="480" step="5" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label data-i18n="labelColor">Цвет метки</label>
+      <div class="color-picker-row" id="shiftColorPicker"></div>
+    </div>
+
+    <div id="shiftPreviewInfo" style="font-size:12px; color:var(--text-secondary); background:var(--bg-secondary); padding:10px; border-radius:var(--radius-sm); margin-bottom:12px;"></div>
+
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-danger" id="deleteShiftBtn" style="flex:1;" data-i18n="deleteBtn">Удалить</button>
+      <button class="btn btn-primary" id="saveShiftBtn" style="flex:2;" data-i18n="saveBtn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Template Editor Modal -->
+<div class="modal-backdrop" id="templateModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3 id="tplModalTitle" data-i18n="templateModalTitle">Шаблон смены</h3>
+      <button class="icon-btn" id="closeTemplateModal">✕</button>
+    </div>
+
+    <div class="form-group">
+      <label for="tplNameInput" data-i18n="shiftName">Название</label>
+      <input type="text" id="tplNameInput" placeholder="Например: День" />
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="tplStartInput" data-i18n="startTime">Начало</label>
+        <input type="time" id="tplStartInput" />
+      </div>
+      <div class="form-group">
+        <label for="tplEndInput" data-i18n="endTime">Окончание</label>
+        <input type="time" id="tplEndInput" />
+      </div>
+      <div class="form-group full">
+        <label for="tplBreakInput" data-i18n="breakMinutes">Неоплачиваемый перерыв (мин)</label>
+        <input type="number" id="tplBreakInput" min="0" max="480" step="5" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label data-i18n="labelColor">Цвет метки</label>
+      <div class="color-picker-row" id="tplColorPicker"></div>
+    </div>
+
+    <button class="btn btn-primary btn-block" id="saveTemplateBtn" data-i18n="saveBtn">Сохранить</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Инициализация Telegram WebApp SDK
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
+
+  // Производственный календарь РФ (40-часовая неделя) на 2026–2027 гг.
+  const PROD_CALENDAR_40H = {
+    2026: [120, 152, 168, 175, 151, 167, 184, 168, 176, 176, 159, 176],
+    2027: [120, 151, 176, 175, 152, 167, 176, 176, 176, 168, 159, 176]
+  };
+
+  const PALETTE = [
+    '#3b82f6', '#10b981', '#8b5cf6', '#f59e0b',
+    '#ef4444', '#ec4899', '#06b6d4', '#6366f1'
+  ];
+
+  // Локализация RU / EN
+  const I18N = {
+    ru: {
+      appTitle: 'Календарь смен и зарплата',
+      netPay: 'К выплате (на руки)',
+      workedHours: 'Отработано часов',
+      nightHours: 'Ночные часы',
+      ratesAndNorm: 'Ставка и норма времени',
+      hourlyRate: 'Часовая ставка (₽/ч)',
+      nightBonusPct: 'Ночная надбавка (%)',
+      monthNormHours: 'Норма часов в месяце',
+      autoNormLabel: 'Авто-норма РФ (40ч)',
+      bonusesAndTax: 'Премии и НДФЛ',
+      perfBonusBase: 'Премия за выработку (база, ₽)',
+      fixedBonus: 'Фиксированная премия (₽)',
+      pctBonus: 'Процентная премия (%)',
+      ndflPct: 'НДФЛ (%)',
+      capPerfBonus: 'Ограничить премию за выработку 100%',
+      capPerfBonusDesc: 'Не увеличивать премию при переработке сверх месячной нормы',
+      payslipTitle: 'Расчётный лист за месяц',
+      timeRulesTitle: 'Спецрежимы учёта времени',
+      businessDayStart: 'Начало рабочих суток (бизнес-день)',
+      businessDayHint: 'Смены, начатые до этого времени, привязываются к предыдущему рабочему дню.',
+      nightStart: 'Начало ночного интервала',
+      nightEnd: 'Окончание ночного интервала',
+      templatesEditorTitle: 'Шаблоны смен',
+      addTemplateBtn: '+ Шаблон',
+      backupTitle: 'Резервное копирование (JSON)',
+      exportJson: 'Экспорт JSON',
+      importJson: 'Импорт JSON',
+      navCalendar: 'График',
+      navSalary: 'Зарплата',
+      navSettings: 'Настройки',
+      applyTemplate: 'Заполнить из шаблона',
+      shiftName: 'Название смены',
+      startTime: 'Начало',
+      endTime: 'Окончание',
+      breakMinutes: 'Неоплачиваемый перерыв (мин)',
+      labelColor: 'Цвет метки',
+      deleteBtn: 'Удалить',
+      saveBtn: 'Сохранить',
+      templateModalTitle: 'Шаблон смены',
+      weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+      months: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'],
+      normShort: 'Норма',
+      hrs: 'ч',
+      shifts: 'Смен',
+      overtime: 'Переработка',
+      accrued: 'Начислено',
+      ndfl: 'НДФЛ',
+      quickStamp: 'Быстрая простановка',
+      basePayRow: 'Оплата по базовой ставке (1,0×)',
+      ot15Row: 'Переработка первые 2 ч (1,5×)',
+      ot20Row: 'Переработка свыше 2 ч (2,0×)',
+      nightBonusRow: 'Ночная надбавка (поверх ставки часа)',
+      perfBonusRow: 'Премия за выработку',
+      fixedBonusRow: 'Фиксированная премия',
+      pctBonusRow: 'Процентная премия',
+      grossTotalRow: 'Итого начислено (до НДФЛ)',
+      ndflRow: 'Удержан НДФЛ',
+      netTotalRow: 'Итого к выплате',
+      previewWork: 'Чистое время',
+      previewNight: 'Ночных',
+      previewBizDay: 'Учётный день',
+      savedMsg: 'Сохранено',
+      exportedMsg: 'Резервная копия скачана',
+      importedMsg: 'Данные успешно восстановлены',
+      importErrMsg: 'Ошибка чтения файла JSON',
+      newShiftTitle: 'Смена'
+    },
+    en: {
+      appTitle: 'Shift Calendar & Salary',
+      netPay: 'Net Payout',
+      workedHours: 'Worked Hours',
+      nightHours: 'Night Hours',
+      ratesAndNorm: 'Rate & Monthly Norm',
+      hourlyRate: 'Hourly Rate (₽/h)',
+      nightBonusPct: 'Night Bonus (%)',
+      monthNormHours: 'Monthly Norm Hours',
+      autoNormLabel: 'Auto RF Norm (40h)',
+      bonusesAndTax: 'Bonuses & Income Tax',
+      perfBonusBase: 'Output Bonus Base (₽)',
+      fixedBonus: 'Fixed Bonus (₽)',
+      pctBonus: 'Percentage Bonus (%)',
+      ndflPct: 'Income Tax / NDFL (%)',
+      capPerfBonus: 'Cap output bonus at 100%',
+      capPerfBonusDesc: 'Do not increase output bonus when working overtime',
+      payslipTitle: 'Monthly Payslip Breakdown',
+      timeRulesTitle: 'Time Tracking Rules',
+      businessDayStart: 'Business Day Cutoff Time',
+      businessDayHint: 'Shifts started before this time are assigned to the previous calendar day.',
+      nightStart: 'Night Interval Start',
+      nightEnd: 'Night Interval End',
+      templatesEditorTitle: 'Shift Templates',
+      addTemplateBtn: '+ Template',
+      backupTitle: 'Backup & Restore (JSON)',
+      exportJson: 'Export JSON',
+      importJson: 'Import JSON',
+      navCalendar: 'Schedule',
+      navSalary: 'Salary',
+      navSettings: 'Settings',
+      applyTemplate: 'Fill from template',
+      shiftName: 'Shift Title',
+      startTime: 'Start Time',
+      endTime: 'End Time',
+      breakMinutes: 'Unpaid Break (min)',
+      labelColor: 'Label Color',
+      deleteBtn: 'Delete',
+      saveBtn: 'Save',
+      templateModalTitle: 'Shift Template',
+      weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+      normShort: 'Norm',
+      hrs: 'h',
+      shifts: 'Shifts',
+      overtime: 'Overtime',
+      accrued: 'Gross',
+      ndfl: 'Tax',
+      quickStamp: 'Quick Stamp Mode',
+      basePayRow: 'Base Rate Pay (1.0×)',
+      ot15Row: 'Overtime First 2h (1.5×)',
+      ot20Row: 'Overtime Over 2h (2.0×)',
+      nightBonusRow: 'Night Differential (on actual hour rate)',
+      perfBonusRow: 'Output Bonus',
+      fixedBonusRow: 'Fixed Bonus',
+      pctBonusRow: 'Percentage Bonus',
+      grossTotalRow: 'Total Gross Pay',
+      ndflRow: 'Income Tax Withheld',
+      netTotalRow: 'Net Payout',
+      previewWork: 'Net duration',
+      previewNight: 'Night',
+      previewBizDay: 'Accounting date',
+      savedMsg: 'Saved',
+      exportedMsg: 'Backup downloaded',
+      importedMsg: 'Data restored successfully',
+      importErrMsg: 'Invalid JSON file',
+      newShiftTitle: 'Shift'
+    }
+  };
+
+  const STORAGE_KEY = 'shift_salary_app_v1';
+
+  const defaultState = {
+    lang: 'ru',
+    theme: tg && tg.colorScheme ? tg.colorScheme : 'light',
+    viewYear: 2026,
+    viewMonth: 11, // 0-indexed (11 = Декабрь 2026)
+    shifts: {}, // Ключ: 'YYYY-MM-DD' (календарная дата нажатия), значение: { title, start, end, breakMin, color }
+    templates: [
+      { id: 't1', title: 'День', start: '08:00', end: '20:00', breakMin: 60, color: '#3b82f6' },
+      { id: 't2', title: 'Ночь', start: '20:00', end: '08:00', breakMin: 60, color: '#8b5cf6' },
+      { id: 't3', title: '8ч', start: '09:00', end: '18:00', breakMin: 60, color: '#10b981' }
+    ],
+    settings: {
+      hourlyRate: 500,
+      nightBonusPct: 20,
+      autoNorm: true,
+      manualNormByMonth: {}, // 'YYYY-MM': number
+      perfBonusBase: 10000,
+      capPerfBonus: false,
+      fixedBonus: 0,
+      pctBonus: 0,
+      ndflPct: 13,
+      businessDayStart: '04:00',
+      nightStart: '22:00',
+      nightEnd: '06:00'
+    }
+  };
+
+  let state = loadState();
+  let activeQuickTemplateId = null;
+  let editingDateStr = null;
+  let editingTemplateId = null;
+  let selectedShiftColor = PALETTE[0];
+  let selectedTplColor = PALETTE[0];
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(defaultState);
+      const parsed = JSON.parse(raw);
+      return {
+        ...structuredClone(defaultState),
+        ...parsed,
+        settings: { ...structuredClone(defaultState.settings), ...(parsed.settings || {}) }
+      };
+    } catch (e) {
+      return structuredClone(defaultState);
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function showToast(text) {
+    const el = document.getElementById('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function t(key) {
+    return I18N[state.lang][key] || key;
+  }
+
+  // Утилиты времени
+  function timeToMin(hhmm) {
+    const [h, m] = (hhmm || '00:00').split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }
+
+  function formatHours(hours) {
+    const rounded = Math.round(hours * 100) / 100;
+    return rounded.toLocaleString(state.lang === 'ru' ? 'ru-RU' : 'en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function formatMoney(val) {
+    return Math.round(val).toLocaleString(state.lang === 'ru' ? 'ru-RU' : 'en-US') + ' ₽';
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function formatDateKey(y, m, d) {
+    return `${y}-${pad2(m + 1)}-${pad2(d)}`;
+  }
+
+  function parseDateKey(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  // Определение расчётного (бизнес) дня с учётом времени начала рабочих суток
+  function getEffectiveBusinessDate(calendarDateStr, shiftStartStr) {
+    const cutoffMin = timeToMin(state.settings.businessDayStart);
+    const startMin = timeToMin(shiftStartStr);
+    const dt = parseDateKey(calendarDateStr);
+    if (startMin < cutoffMin) {
+      dt.setDate(dt.getDate() - 1);
+    }
+    return formatDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
+  }
+
+  // Поминутный расчёт длительности смены и ночных минут с пропорциональным вычетом перерыва
+  function analyzeShift(shift) {
+    const startMin = timeToMin(shift.start);
+    let endMin = timeToMin(shift.end);
+    if (endMin <= startMin) {
+      endMin += 1440; // переход через полночь
+    }
+    const grossMinutes = endMin - startMin;
+    if (grossMinutes <= 0) {
+      return { netHours: 0, nightHours: 0, grossMinutes: 0 };
+    }
+
+    const breakMin = Math.min(Math.max(0, Number(shift.breakMin) || 0), grossMinutes);
+    const netMinutes = grossMinutes - breakMin;
+
+    const nStart = timeToMin(state.settings.nightStart);
+    const nEnd = timeToMin(state.settings.nightEnd);
+
+    function isMinuteNight(minOfDay) {
+      const m = ((minOfDay % 1440) + 1440) % 1440;
+      if (nStart === nEnd) return false;
+      if (nStart < nEnd) {
+        return m >= nStart && m < nEnd;
+      } else {
+        // Ночь через полночь, например 22:00 - 06:00
+        return m >= nStart || m < nEnd;
+      }
+    }
+
+    let grossNightMinutes = 0;
+    for (let m = startMin; m < endMin; m++) {
+      if (isMinuteNight(m)) {
+        grossNightMinutes++;
+      }
+    }
+
+    // Пропорциональный вычет неоплачиваемого перерыва из ночных минут
+    const ratio = netMinutes / grossMinutes;
+    const netNightMinutes = grossNightMinutes * ratio;
+
+    return {
+      grossMinutes,
+      netHours: netMinutes / 60,
+      nightHours: netNightMinutes / 60
+    };
+  }
+
+  // Получение нормы часов для месяца
+  function getMonthNorm(year, monthIndex) {
+    const ymKey = `${year}-${pad2(monthIndex + 1)}`;
+    if (!state.settings.autoNorm && state.settings.manualNormByMonth[ymKey]) {
+      return Number(state.settings.manualNormByMonth[ymKey]);
+    }
+    if (PROD_CALENDAR_40H[year] && PROD_CALENDAR_40H[year][monthIndex] !== undefined) {
+      return PROD_CALENDAR_40H[year][monthIndex];
+    }
+    // Если год вне 2026-2027, считаем по 5-дневке (8ч * будни)
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    let workDays = 0;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dow = new Date(year, monthIndex, d).getDay();
+      if (dow !== 0 && dow !== 6) workDays++;
+    }
+    return workDays * 8;
+  }
+
+  // Полный расчёт зарплаты за выбранный месяц с учётом бизнес-дня и прогрессивной шкалы
+  function calculateMonthPayroll(year, monthIndex) {
+    const targetPrefix = `${year}-${pad2(monthIndex + 1)}`;
+    const normHours = getMonthNorm(year, monthIndex);
+
+    // Собираем все смены, чей эффективный бизнес-день попадает в целевой месяц
+    const effectiveShifts = [];
+    Object.entries(state.shifts).forEach(([calDate, shift]) => {
+      const bizDate = getEffectiveBusinessDate(calDate, shift.start);
+      if (bizDate.startsWith(targetPrefix)) {
+        const metrics = analyzeShift(shift);
+        effectiveShifts.push({
+          calDate,
+          bizDate,
+          shift,
+          ...metrics
+        });
+      }
+    });
+
+    // Сортируем хронологически по бизнес-дате и времени начала для корректного распределения переработки (1.0x -> 1.5x -> 2.0x)
+    effectiveShifts.sort((a, b) => {
+      if (a.bizDate !== b.bizDate) return a.bizDate.localeCompare(b.bizDate);
+      return timeToMin(a.shift.start) - timeToMin(b.shift.start);
+    });
+
+    let cumulativeHours = 0;
+    let totalHours = 0;
+    let totalNightHours = 0;
+
+    let hours10 = 0;
+    let hours15 = 0;
+    let hours20 = 0;
+
+    let nightHours10 = 0;
+    let nightHours15 = 0;
+    let nightHours20 = 0;
+
+    effectiveShifts.forEach(item => {
+      const h = item.netHours;
+      if (h <= 0) return;
+
+      const nightRatio = item.nightHours / h;
+      const startCum = cumulativeHours;
+      const endCum = cumulativeHours + h;
+
+      // Разбиваем часы смены по порогам: [0..norm], [norm..norm+2], [norm+2..inf]
+      const seg10 = Math.max(0, Math.min(endCum, normHours) - startCum);
+      const seg15 = Math.max(0, Math.min(endCum, normHours + 2) - Math.max(startCum, normHours));
+      const seg20 = Math.max(0, endCum - Math.max(startCum, normHours + 2));
+
+      hours10 += seg10;
+      hours15 += seg15;
+      hours20 += seg20;
+
+      // Ночная надбавка начисляется поверх актуальной ставки конкретного часа (1.0x, 1.5x или 2.0x)
+      nightHours10 += seg10 * nightRatio;
+      nightHours15 += seg15 * nightRatio;
+      nightHours20 += seg20 * nightRatio;
+
+      cumulativeHours = endCum;
+      totalHours += h;
+      totalNightHours += item.nightHours;
+    });
+
+    const rate = Number(state.settings.hourlyRate) || 0;
+    const nightPct = (Number(state.settings.nightBonusPct) || 0) / 100;
+
+    const pay10 = hours10 * rate * 1.0;
+    const pay15 = hours15 * rate * 1.5;
+    const pay20 = hours20 * rate * 2.0;
+    const baseAndOvertimePay = pay10 + pay15 + pay20;
+
+    // Ночная надбавка поверх актуальной ставки каждого часа
+    const nightPay =
+      nightHours10 * rate * 1.0 * nightPct +
+      nightHours15 * rate * 1.5 * nightPct +
+      nightHours20 * rate * 2.0 * nightPct;
+
+    // Премия за выработку: (Базовая сумма / Норма) * Фактически отработанные часы
+    const perfBase = Number(state.settings.perfBonusBase) || 0;
+    const effectivePerfHours = state.settings.capPerfBonus ? Math.min(totalHours, normHours) : totalHours;
+    const perfBonus = normHours > 0 ? (perfBase / normHours) * effectivePerfHours : 0;
+
+    const fixedBonus = Number(state.settings.fixedBonus) || 0;
+
+    // Шаг 1: Суммируются оплата за часы + ночная надбавка + премия за выработку + фиксированная премия
+    const subtotalBeforePct = baseAndOvertimePay + nightPay + perfBonus + fixedBonus;
+
+    // Шаг 2: На всю полученную сумму начисляется процентная премия до вычета налога
+    const pctBonusRate = (Number(state.settings.pctBonus) || 0) / 100;
+    const pctBonusAmount = subtotalBeforePct * pctBonusRate;
+
+    const grossTotal = subtotalBeforePct + pctBonusAmount;
+
+    // Шаг 3: Удерживается НДФЛ
+    const ndflRate = (Number(state.settings.ndflPct) || 0) / 100;
+    const ndflAmount = grossTotal * ndflRate;
+    const netTotal = grossTotal - ndflAmount;
+
+    return {
+      shiftsCount: effectiveShifts.length,
+      normHours,
+      totalHours,
+      overtimeHours: Math.max(0, totalHours - normHours),
+      totalNightHours,
+      hours10,
+      hours15,
+      hours20,
+      pay10,
+      pay15,
+      pay20,
+      nightPay,
+      perfBonus,
+      fixedBonus,
+      pctBonusAmount,
+      grossTotal,
+      ndflAmount,
+      netTotal
+    };
+  }
+
+  // Рендер интерфейса
+  function applyThemeAndLang() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    document.documentElement.setAttribute('lang', state.lang);
+    document.getElementById('themeToggle').textContent = state.theme === 'dark' ? '☀️' : '🌙';
+    document.getElementById('langToggle').textContent = state.lang.toUpperCase();
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (I18N[state.lang][key]) {
+        el.textContent = I18N[state.lang][key];
+      }
+    });
+
+    const weekdaysRow = document.getElementById('weekdaysRow');
+    weekdaysRow.innerHTML = I18N[state.lang].weekdays.map(d => `<div>${d}</div>`).join('');
+  }
+
+  function renderQuickTemplates() {
+    const bar = document.getElementById('quickTemplatesBar');
+    bar.innerHTML = '';
+    state.templates.forEach(tpl => {
+      const chip = document.createElement('button');
+      chip.className = 'tpl-chip' + (activeQuickTemplateId === tpl.id ? ' active' : '');
+      chip.innerHTML = `<span class="tpl-dot" style="background:${tpl.color}"></span><span>${escapeHtml(tpl.title)} (${tpl.start}–${tpl.end})</span>`;
+      chip.onclick = () => {
+        activeQuickTemplateId = activeQuickTemplateId === tpl.id ? null : tpl.id;
+        renderQuickTemplates();
+      };
+      bar.appendChild(chip);
+    });
+
+    const hint = document.getElementById('quickModeHint');
+    if (activeQuickTemplateId) {
+      const tpl = state.templates.find(x => x.id === activeQuickTemplateId);
+      if (tpl) {
+        document.getElementById('quickModeText').textContent = `${t('quickStamp')}: ${tpl.title}`;
+        hint.classList.add('visible');
+      } else {
+        activeQuickTemplateId = null;
+        hint.classList.remove('visible');
+      }
+    } else {
+      hint.classList.remove('visible');
+    }
+  }
+
+  function renderCalendar() {
+    const year = state.viewYear;
+    const month = state.viewMonth;
+    const norm = getMonthNorm(year, month);
+
+    document.getElementById('currentMonthTitle').textContent = `${I18N[state.lang].months[month]} ${year}`;
+    document.getElementById('monthNormSubtitle').textContent = `${t('normShort')}: ${formatHours(norm)} ${t('hrs')}`;
+
+    const grid = document.getElementById('daysGrid');
+    grid.innerHTML = '';
+
+    const firstDay = new Date(year, month, 1).getDay(); // 0=Вс
+    const offset = firstDay === 0 ? 6 : firstDay - 1;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const today = new Date();
+    const todayStr = formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+
+    for (let i = 0; i < offset; i++) {
+      const empty = document.createElement('div');
+      empty.className = 'day-cell empty';
+      grid.appendChild(empty);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = formatDateKey(year, month, d);
+      const dow = new Date(year, month, d).getDay();
+      const isWeekend = dow === 0 || dow === 6;
+      const shift = state.shifts[dateStr];
+
+      const cell = document.createElement('div');
+      cell.className = 'day-cell' + (isWeekend ? ' weekend' : '') + (dateStr === todayStr ? ' today' : '');
+
+      let content = `<div class="day-num"><span>${d}</span></div>`;
+      if (shift) {
+        const metrics = analyzeShift(shift);
+        content += `
+          <div class="shift-badge" style="background:${shift.color}">${escapeHtml(shift.title)}</div>
+          <div class="shift-hours-mini">${formatHours(metrics.netHours)}${t('hrs')}</div>
+        `;
+      }
+
+      cell.innerHTML = content;
+      cell.onclick = () => onDayClick(dateStr);
+      grid.appendChild(cell);
+    }
+
+    renderSummary();
+  }
+
+  function onDayClick(dateStr) {
+    if (activeQuickTemplateId) {
+      const tpl = state.templates.find(x => x.id === activeQuickTemplateId);
+      if (tpl) {
+        // Повторный клик по дню с тем же шаблоном удаляет смену, иначе ставит шаблон
+        const existing = state.shifts[dateStr];
+        if (existing && existing.title === tpl.title && existing.start === tpl.start && existing.end === tpl.end) {
+          delete state.shifts[dateStr];
+        } else {
+          state.shifts[dateStr] = {
+            title: tpl.title,
+            start: tpl.start,
+            end: tpl.end,
+            breakMin: tpl.breakMin,
+            color: tpl.color
+          };
+        }
+        saveState();
+        renderCalendar();
+        return;
+      }
+    }
+    openShiftModal(dateStr);
+  }
+
+  function renderSummary() {
+    const p = calculateMonthPayroll(state.viewYear, state.viewMonth);
+
+    // Карточки на вкладке Календарь
+    document.getElementById('calNetPay').textContent = formatMoney(p.netTotal);
+    document.getElementById('calGrossSub').textContent = `${t('accrued')}: ${formatMoney(p.grossTotal)} • ${t('ndfl')}: ${formatMoney(p.ndflAmount)}`;
+    document.getElementById('calWorkedHours').textContent = `${formatHours(p.totalHours)} ${t('hrs')}`;
+    document.getElementById('calOvertimeSub').textContent = `${t('overtime')}: ${formatHours(p.overtimeHours)} ${t('hrs')}`;
+    document.getElementById('calNightHours').textContent = `${formatHours(p.totalNightHours)} ${t('hrs')}`;
+    document.getElementById('calShiftsCount').textContent = `${t('shifts')}: ${p.shiftsCount}`;
+
+    // Расчётный лист на вкладке Зарплата
+    const breakdown = document.getElementById('payslipBreakdown');
+    breakdown.innerHTML = `
+      <div class="breakdown-row">
+        <span>${t('basePayRow')} (${formatHours(p.hours10)} ${t('hrs')})</span>
+        <strong>${formatMoney(p.pay10)}</strong>
+      </div>
+      <div class="breakdown-row">
+        <span>${t('ot15Row')} (${formatHours(p.hours15)} ${t('hrs')})</span>
+        <strong>${formatMoney(p.pay15)}</strong>
+      </div>
+      <div class="breakdown-row">
+        <span>${t('ot20Row')} (${formatHours(p.hours20)} ${t('hrs')})</span>
+        <strong>${formatMoney(p.pay20)}</strong>
+      </div>
+      <div class="breakdown-row">
+        <span>${t('nightBonusRow')} (${formatHours(p.totalNightHours)} ${t('hrs')})</span>
+        <strong>${formatMoney(p.nightPay)}</strong>
+      </div>
+      <div class="breakdown-row">
+        <span>${t('perfBonusRow')}</span>
+        <strong>${formatMoney(p.perfBonus)}</strong>
+      </div>
+      <div class="breakdown-row">
+        <span>${t('fixedBonusRow')}</span>
+        <strong>${formatMoney(p.fixedBonus)}</strong>
+      </div>
+      <div class="breakdown-row">
+        <span>${t('pctBonusRow')} (${state.settings.pctBonus}%)</span>
+        <strong>${formatMoney(p.pctBonusAmount)}</strong>
+      </div>
+      <div class="breakdown-row">
+        <span><strong>${t('grossTotalRow')}</strong></span>
+        <strong>${formatMoney(p.grossTotal)}</strong>
+      </div>
+      <div class="breakdown-row deduction">
+        <span>${t('ndflRow')} (${state.settings.ndflPct}%)</span>
+        <strong>−${formatMoney(p.ndflAmount)}</strong>
+      </div>
+      <div class="breakdown-row total">
+        <span>${t('netTotalRow')}</span>
+        <span>${formatMoney(p.netTotal)}</span>
+      </div>
+    `;
+  }
+
+  function syncInputsFromState() {
+    const s = state.settings;
+    document.getElementById('hourlyRate').value = s.hourlyRate;
+    document.getElementById('nightBonusPct').value = s.nightBonusPct;
+    document.getElementById('autoNormCheck').checked = s.autoNorm;
+
+    const normInput = document.getElementById('manualNorm');
+    normInput.value = getMonthNorm(state.viewYear, state.viewMonth);
+    normInput.disabled = s.autoNorm;
+
+    document.getElementById('perfBonusBase').value = s.perfBonusBase;
+    document.getElementById('fixedBonus').value = s.fixedBonus;
+    document.getElementById('pctBonus').value = s.pctBonus;
+    document.getElementById('ndflPct').value = s.ndflPct;
+    document.getElementById('capPerfBonusCheck').checked = s.capPerfBonus;
+
+    document.getElementById('businessDayStart').value = s.businessDayStart;
+    document.getElementById('nightStart').value = s.nightStart;
+    document.getElementById('nightEnd').value = s.nightEnd;
+  }
+
+  function renderTemplatesManager() {
+    const list = document.getElementById('templatesManagerList');
+    list.innerHTML = '';
+    state.templates.forEach(tpl => {
+      const row = document.createElement('div');
+      row.className = 'tpl-list-item';
+      row.innerHTML = `
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="tpl-dot" style="background:${tpl.color}; width:14px; height:14px;"></span>
+          <div>
+            <strong style="font-size:14px;">${escapeHtml(tpl.title)}</strong>
+            <div style="font-size:12px; color:var(--text-secondary);">${tpl.start} – ${tpl.end} (перерыв ${tpl.breakMin} мин)</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="icon-btn edit-tpl" data-id="${tpl.id}">✎</button>
+          <button class="icon-btn del-tpl" data-id="${tpl.id}" style="color:var(--danger);">🗑</button>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+
+    list.querySelectorAll('.edit-tpl').forEach(btn => {
+      btn.onclick = () => openTemplateModal(btn.dataset.id);
+    });
+    list.querySelectorAll('.del-tpl').forEach(btn => {
+      btn.onclick = () => {
+        state.templates = state.templates.filter(x => x.id !== btn.dataset.id);
+        saveState();
+        renderTemplatesManager();
+        renderQuickTemplates();
+      };
+    });
+  }
+
+  // Модальное окно смены
+  function openShiftModal(dateStr) {
+    editingDateStr = dateStr;
+    const existing = state.shifts[dateStr];
+    document.getElementById('shiftModalDateTitle').textContent = dateStr;
+
+    document.getElementById('shiftTitleInput').value = existing ? existing.title : (state.templates[0]?.title || t('newShiftTitle'));
+    document.getElementById('shiftStartInput').value = existing ? existing.start : (state.templates[0]?.start || '08:00');
+    document.getElementById('shiftEndInput').value = existing ? existing.end : (state.templates[0]?.end || '20:00');
+    document.getElementById('shiftBreakInput').value = existing ? existing.breakMin : (state.templates[0]?.breakMin ?? 60);
+    selectedShiftColor = existing ? existing.color : (state.templates[0]?.color || PALETTE[0]);
+
+    document.getElementById('deleteShiftBtn').style.display = existing ? 'inline-flex' : 'none';
+
+    // Шаблоны внутри модалки
+    const mList = document.getElementById('modalTemplatesList');
+    mList.innerHTML = '';
+    state.templates.forEach(tpl => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tpl-chip';
+      btn.innerHTML = `<span class="tpl-dot" style="background:${tpl.color}"></span><span>${escapeHtml(tpl.title)}</span>`;
+      btn.onclick = () => {
+        document.getElementById('shiftTitleInput').value = tpl.title;
+        document.getElementById('shiftStartInput').value = tpl.start;
+        document.getElementById('shiftEndInput').value = tpl.end;
+        document.getElementById('shiftBreakInput').value = tpl.breakMin;
+        selectedShiftColor = tpl.color;
+        renderColorPicker('shiftColorPicker', selectedShiftColor, c => { selectedShiftColor = c; });
+        updateShiftPreview();
+      };
+      mList.appendChild(btn);
+    });
+
+    renderColorPicker('shiftColorPicker', selectedShiftColor, c => { selectedShiftColor = c; });
+    updateShiftPreview();
+    document.getElementById('shiftModal').classList.add('open');
+  }
+
+  function updateShiftPreview() {
+    if (!editingDateStr) return;
+    const draft = {
+      start: document.getElementById('shiftStartInput').value || '08:00',
+      end: document.getElementById('shiftEndInput').value || '20:00',
+      breakMin: Number(document.getElementById('shiftBreakInput').value) || 0
+    };
+    const m = analyzeShift(draft);
+    const bizDate = getEffectiveBusinessDate(editingDateStr, draft.start);
+    document.getElementById('shiftPreviewInfo').textContent =
+      `${t('previewWork')}: ${formatHours(m.netHours)} ${t('hrs')} • ${t('previewNight')}: ${formatHours(m.nightHours)} ${t('hrs')} • ${t('previewBizDay')}: ${bizDate}`;
+  }
+
+  function renderColorPicker(containerId, currentColor, onSelect) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    PALETTE.forEach(color => {
+      const swatch = document.createElement('div');
+      swatch.className = 'color-swatch' + (color === currentColor ? ' selected' : '');
+      swatch.style.backgroundColor = color;
+      swatch.onclick = () => {
+        onSelect(color);
+        renderColorPicker(containerId, color, onSelect);
+      };
+      container.appendChild(swatch);
+    });
+  }
+
+  // Модальное окно шаблона
+  function openTemplateModal(tplId = null) {
+    editingTemplateId = tplId;
+    const tpl = tplId ? state.templates.find(x => x.id === tplId) : null;
+    document.getElementById('tplNameInput').value = tpl ? tpl.title : '';
+    document.getElementById('tplStartInput').value = tpl ? tpl.start : '09:00';
+    document.getElementById('tplEndInput').value = tpl ? tpl.end : '18:00';
+    document.getElementById('tplBreakInput').value = tpl ? tpl.breakMin : 60;
+    selectedTplColor = tpl ? tpl.color : PALETTE[0];
+
+    renderColorPicker('tplColorPicker', selectedTplColor, c => { selectedTplColor = c; });
+    document.getElementById('templateModal').classList.add('open');
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Привязка событий
+  function bindEvents() {
+    // Навигация по вкладкам
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`view-${btn.dataset.tab}`).classList.add('active');
+        syncInputsFromState();
+        renderSummary();
+      };
+    });
+
+    // Переключение месяцев
+    document.getElementById('prevMonth').onclick = () => {
+      if (state.viewMonth === 0) {
+        state.viewMonth = 11;
+        state.viewYear--;
+      } else {
+        state.viewMonth--;
+      }
+      saveState();
+      syncInputsFromState();
+      renderCalendar();
+    };
+
+    document.getElementById('nextMonth').onclick = () => {
+      if (state.viewMonth === 11) {
+        state.viewMonth = 0;
+        state.viewYear++;
+      } else {
+        state.viewMonth++;
+      }
+      saveState();
+      syncInputsFromState();
+      renderCalendar();
+    };
+
+    // Тема и язык
+    document.getElementById('themeToggle').onclick = () => {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      saveState();
+      applyThemeAndLang();
+    };
+
+    document.getElementById('langToggle').onclick = () => {
+      state.lang = state.lang === 'ru' ? 'en' : 'ru';
+      saveState();
+      applyThemeAndLang();
+      renderQuickTemplates();
+      renderCalendar();
+    };
+
+    document.getElementById('exitQuickMode').onclick = () => {
+      activeQuickTemplateId = null;
+      renderQuickTemplates();
+    };
+
+    // Модалка смены
+    ['shiftStartInput', 'shiftEndInput', 'shiftBreakInput'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateShiftPreview);
+    });
+
+    document.getElementById('closeShiftModal').onclick = () => {
+      document.getElementById('shiftModal').classList.remove('open');
+    };
+
+    document.getElementById('saveShiftBtn').onclick = () => {
+      if (!editingDateStr) return;
+      state.shifts[editingDateStr] = {
+        title: document.getElementById('shiftTitleInput').value.trim() || t('newShiftTitle'),
+        start: document.getElementById('shiftStartInput').value || '08:00',
+        end: document.getElementById('shiftEndInput').value || '20:00',
+        breakMin: Math.max(0, Number(document.getElementById('shiftBreakInput').value) || 0),
+        color: selectedShiftColor
+      };
+      saveState();
+      document.getElementById('shiftModal').classList.remove('open');
+      renderCalendar();
+      showToast(t('savedMsg'));
+    };
+
+    document.getElementById('deleteShiftBtn').onclick = () => {
+      if (!editingDateStr) return;
+      delete state.shifts[editingDateStr];
+      saveState();
+      document.getElementById('shiftModal').classList.remove('open');
+      renderCalendar();
+    };
+
+    // Модалка шаблона
+    document.getElementById('addTemplateBtn').onclick = () => openTemplateModal(null);
+    document.getElementById('closeTemplateModal').onclick = () => {
+      document.getElementById('templateModal').classList.remove('open');
+    };
+
+    document.getElementById('saveTemplateBtn').onclick = () => {
+      const title = document.getElementById('tplNameInput').value.trim() || t('newShiftTitle');
+      const start = document.getElementById('tplStartInput').value || '08:00';
+      const end = document.getElementById('tplEndInput').value || '20:00';
+      const breakMin = Math.max(0, Number(document.getElementById('tplBreakInput').value) || 0);
+
+      if (editingTemplateId) {
+        const idx = state.templates.findIndex(x => x.id === editingTemplateId);
+        if (idx !== -1) {
+          state.templates[idx] = { id: editingTemplateId, title, start, end, breakMin, color: selectedTplColor };
+        }
+      } else {
+        state.templates.push({
+          id: 'tpl_' + Date.now(),
+          title,
+          start,
+          end,
+          breakMin,
+          color: selectedTplColor
+        });
+      }
+      saveState();
+      document.getElementById('templateModal').classList.remove('open');
+      renderTemplatesManager();
+      renderQuickTemplates();
+      showToast(t('savedMsg'));
+    };
+
+    // Поля настроек зарплаты и режимов времени
+    const bindSettingInput = (id, key, isBool = false) => {
+      const el = document.getElementById(id);
+      el.addEventListener(isBool ? 'change' : 'input', () => {
+        state.settings[key] = isBool ? el.checked : (el.type === 'number' ? Number(el.value) : el.value);
+        saveState();
+        renderCalendar();
+      });
+    };
+
+    bindSettingInput('hourlyRate', 'hourlyRate');
+    bindSettingInput('nightBonusPct', 'nightBonusPct');
+    bindSettingInput('perfBonusBase', 'perfBonusBase');
+    bindSettingInput('fixedBonus', 'fixedBonus');
+    bindSettingInput('pctBonus', 'pctBonus');
+    bindSettingInput('ndflPct', 'ndflPct');
+    bindSettingInput('capPerfBonusCheck', 'capPerfBonus', true);
+    bindSettingInput('businessDayStart', 'businessDayStart');
+    bindSettingInput('nightStart', 'nightStart');
+    bindSettingInput('nightEnd', 'nightEnd');
+
+    document.getElementById('autoNormCheck').addEventListener('change', e => {
+      state.settings.autoNorm = e.target.checked;
+      document.getElementById('manualNorm').disabled = state.settings.autoNorm;
+      document.getElementById('manualNorm').value = getMonthNorm(state.viewYear, state.viewMonth);
+      saveState();
+      renderCalendar();
+    });
+
+    document.getElementById('manualNorm').addEventListener('input', e => {
+      if (!state.settings.autoNorm) {
+        const ymKey = `${state.viewYear}-${pad2(state.viewMonth + 1)}`;
+        state.settings.manualNormByMonth[ymKey] = Math.max(1, Number(e.target.value) || 1);
+        saveState();
+        renderCalendar();
+      }
+    });
+
+    // Экспорт / Импорт JSON
+    document.getElementById('exportJsonBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `shift-calendar-backup-${formatDateKey(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(t('exportedMsg'));
+    };
+
+    document.getElementById('importJsonBtn').onclick = () => {
+      document.getElementById('importFileInput').click();
+    };
+
+    document.getElementById('importFileInput').onchange = e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const imported = JSON.parse(ev.target.result);
+          if (imported && typeof imported === 'object' && imported.shifts) {
+            state = {
+              ...structuredClone(defaultState),
+              ...imported,
+              settings: { ...structuredClone(defaultState.settings), ...(imported.settings || {}) }
+            };
+            saveState();
+            applyThemeAndLang();
+            syncInputsFromState();
+            renderTemplatesManager();
+            renderQuickTemplates();
+            renderCalendar();
+            showToast(t('importedMsg'));
+          } else {
+            showToast(t('importErrMsg'));
+          }
+        } catch (err) {
+          showToast(t('importErrMsg'));
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    };
+  }
+
+  // Запуск
+  applyThemeAndLang();
+  syncInputsFromState();
+  renderTemplatesManager();
+  renderQuickTemplates();
+  renderCalendar();
+  bindEvents();
+})();
+</script>
+</body>
+</html>
